@@ -77,7 +77,7 @@ describe('Postgres schema repairs', function () {
   it('collapses duplicate meta rows to the highest version and adds the unique key', async function () {
     const rows = await query('SELECT key, value FROM migrationsMeta ORDER BY key')
     expect(rows.map((r) => r.key)).to.deep.equal(['maxVersion', 'version'])
-    expect(rows.find((r) => r.key === 'version').value).to.equal('2.37.1')
+    expect(rows.find((r) => r.key === 'version').value).to.equal(require('../../../package.json').version)
     const index = await query("SELECT 1 AS found FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'migrationsmeta_key_unique'")
     expect(index).to.have.length(1)
   })
