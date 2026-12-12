@@ -42,16 +42,15 @@ jobs:
           cd client
           npm ci
 
-      # Nuxt 2 uses the Vue 2 adapter in Cypress 13. Chrome 158 rejects its
-      # storage reset between specs (cypress-io/cypress#35195).
-      - name: Install Chrome for the Vue 2 component suite
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4
-        with:
-          chrome-version: '157'
-
       - name: Run tests
+        shell: bash
         run: |
           cd client
           npm run compile-tailwind
-          npx cypress run --component --browser "${{ steps.chrome.outputs.chrome-path }}"
+          # Chrome 158 rejects the wildcard storage reset between specs in
+          # Cypress 13 (cypress-io/cypress#35195). Give each spec a clean browser.
+          shopt -s globstar failglob
+          specs=(cypress/tests/**/*.cy.js)
+          for spec in "${specs[@]}"; do
+            npx cypress run --component --browser chrome --spec "$spec"
+          done
