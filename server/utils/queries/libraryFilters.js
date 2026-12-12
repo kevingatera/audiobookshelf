@@ -242,7 +242,9 @@ module.exports = {
       if (!user.canAccessExplicitContent) {
         attrQuery += ` AND b.explicit = ${Database.adapter.bool(false)}`
       }
-      if (!user.permissions?.accessAllTags && user.permissions?.itemTagsSelected?.length) {
+      if (!user.permissions?.accessAllTags && !user.permissions?.selectedTagsNotAccessible && !user.permissions?.itemTagsSelected?.length) {
+        attrQuery += ' AND 0'
+      } else if (!user.permissions?.accessAllTags && user.permissions?.itemTagsSelected?.length) {
         if (user.permissions.selectedTagsNotAccessible) {
           attrQuery += ` AND ${Database.adapter.jsonArrayContainsAny('tags', 'userTagsSelected')} = 0`
         } else {
