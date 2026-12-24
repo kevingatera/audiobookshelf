@@ -208,7 +208,7 @@ class Collection extends Model {
           }
         }
       ],
-      order: [Sequelize.literal('`collectionBook.order` ASC')]
+      order: [Sequelize.literal('collectionBook."order" ASC')]
     })
   }
 
