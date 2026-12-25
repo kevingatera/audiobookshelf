@@ -77,7 +77,8 @@ module.exports = {
       attrQuery = `SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ${Database.adapter.jsonArrayContainsValue(`b.${filterGroup}`, 'filterValue')} > 0`
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'authors') {
-      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND ba.authorId = :filterValue'
+      // Compared as text: the value comes from the client, and Postgres rejects a non-UUID for a uuid column
+      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND CAST(ba.authorId AS TEXT) = :filterValue'
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'publishers') {
       attrQuery = 'SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND b.publisher = :filterValue'
@@ -149,8 +150,9 @@ module.exports = {
         order.push([Sequelize.literal(Database.adapter.noCaseOrder(Database.adapter.column('series', 'name'))), dir])
       }
     } else if (sortBy === 'totalDuration') {
-      seriesAttributes.include.push(aliasedLiteral('(SELECT SUM(b.duration) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)', 'totalDuration'))
-      order.push([Sequelize.literal(Database.adapter.aliasAs('totalDuration')), dir])
+      // Read back below, so it needs the tuple form, with a lower-case alias for Postgres
+      seriesAttributes.include.push([Sequelize.literal('(SELECT SUM(b.duration) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)'), 'total_duration'])
+      order.push([Sequelize.literal('total_duration'), dir])
     } else if (sortBy === 'lastBookAdded') {
       seriesAttributes.include.push(aliasedLiteral('(SELECT MAX(b.createdAt) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)', 'mostRecentBookAdded'))
       order.push([Sequelize.literal(Database.adapter.aliasAs('mostRecentBookAdded')), dir])
@@ -197,22 +199,11 @@ module.exports = {
     // Map series to old series
     const allOldSeries = []
 
-    // Postgres does not keep an unknown SELECT alias on the model instance, so read the totals with a grouped query.
-    let totalDurationBySeriesId = new Map()
-    if (sortBy === 'totalDuration' && series.length && series.some((s) => s.dataValues.totalDuration === undefined)) {
-      const totals = await Database.sequelize.query(
-        `SELECT bs.seriesId AS ${Database.adapter.aliasAs('seriesId')}, SUM(b.duration) AS ${Database.adapter.aliasAs('totalDuration')} FROM books b, bookSeries bs WHERE bs.seriesId IN (:seriesIds) AND b.id = bs.bookId GROUP BY bs.seriesId`,
-        { replacements: { seriesIds: series.map((s) => s.id) }, type: Sequelize.QueryTypes.SELECT }
-      )
-      totalDurationBySeriesId = new Map(totals.map((row) => [row.seriesId, row.totalDuration]))
-    }
-
     for (const s of series) {
       const oldSeries = s.toOldJSON()
 
-      const totalDuration = s.dataValues.totalDuration ?? totalDurationBySeriesId.get(s.id)
-      if (totalDuration) {
-        oldSeries.totalDuration = totalDuration
+      if (s.dataValues.total_duration) {
+        oldSeries.totalDuration = s.dataValues.total_duration
       }
 
       if (s.feeds?.length) {

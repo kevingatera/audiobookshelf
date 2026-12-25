@@ -4,7 +4,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { Client } = require('pg')
-const { seedLibrary } = require('../database/pgFixtures')
+const { seedLibrary, bootPostgres } = require('../database/pgFixtures')
 
 // Round trip: a seeded SQLite library is copied into a fresh Postgres database by the importer CLI.
 // Needs ABS_TEST_POSTGRES_URL. The test creates and drops its own database on that server.
@@ -111,6 +111,22 @@ describe('migrateSqliteToPostgres', function () {
     const replaced = runImporter(sourcePath, databaseUrl, ['--replace'])
     expect(replaced.status, replaced.stderr).to.equal(0)
     expect(await count('libraryitems')).to.equal(4)
+  })
+
+  it('replaces a target the app has started on, keeping the source author names and the triggers', async function () {
+    // SQLite can hold author names that the Postgres triggers would compute differently
+    await new Promise((resolve, reject) => {
+      const source = new (require('sqlite3').Database)(sourcePath)
+      source.run("UPDATE libraryItems SET authorNamesFirstLast = 'J. Doe' WHERE mediaType = 'book'", (error) => (error ? reject(error) : source.close(resolve)))
+    })
+    const stop = await bootPostgres(require('../../../server/Database'), false, databaseUrl)
+    await stop()
+
+    const replaced = runImporter(sourcePath, databaseUrl, ['--replace'])
+
+    expect(replaced.status, replaced.stderr).to.equal(0)
+    expect(await count("libraryitems WHERE authornamesfirstlast = 'J. Doe'")).to.equal(3)
+    expect(await count("pg_trigger WHERE tgrelid = 'bookauthors'::regclass AND NOT tgisinternal AND tgenabled = 'O'")).to.equal(3)
   })
 })
 

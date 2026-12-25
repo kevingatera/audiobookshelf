@@ -161,17 +161,11 @@ async function migrate({ sourcePath, databaseUrl, dryRun = false, replace = fals
   Database.sequelize = createSequelize({ dialect: 'postgres', databaseUrl })
   await Database.sequelize.authenticate()
   Database.adapter.configureTypes()
-  // A fresh target gets its schema from the models. Schema creation is not transactional, so an existing
-  // target must already have every model table; sync is skipped for it.
-  Database.isNew = !(await Database.adapter.hasTables())
+  // Creates the model tables the target lacks. Schema creation is not part of the copy's transaction.
   await Database.buildModels(false)
   const sequelize = Database.sequelize
   const models = Object.values(sequelize.models)
   const order = dependencyOrder(models)
-  for (const model of order) {
-    const table = model.getTableName().tableName || model.getTableName()
-    if (!(await Database.adapter.tableExists(table))) throw new Error(`Target schema is incomplete: table ${table} is missing`)
-  }
 
   // Schema check: every source column is explained by a model attribute, and every model column is in the source.
   const sourceTables = (await all(source, `SELECT name FROM sqlite_master WHERE type = 'table'`)).map((r) => r.name)
@@ -209,6 +203,10 @@ async function migrate({ sourcePath, databaseUrl, dryRun = false, replace = fals
       await sequelize.query(`TRUNCATE ${tableList}`, { transaction })
     }
 
+    // A target the app has started on has triggers that rewrite author names as bookAuthors rows arrive.
+    // The copy must match the source, so they are off until the rows are in. A rollback restores them too.
+    await sequelize.query('ALTER TABLE bookAuthors DISABLE TRIGGER USER', { transaction })
+
     // Copy. Read the source inside one read transaction so every table is a consistent snapshot.
     await all(source, 'BEGIN')
     try {
@@ -234,6 +232,7 @@ async function migrate({ sourcePath, databaseUrl, dryRun = false, replace = fals
         }
         report.tables[table] = { copied: offset }
       }
+      await sequelize.query('ALTER TABLE bookAuthors ENABLE TRIGGER USER', { transaction })
 
       // Validate before commit: row counts and canonical checksums, streamed in id order inside this transaction.
       for (const model of order) {

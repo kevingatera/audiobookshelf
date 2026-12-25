@@ -9,6 +9,11 @@ Audiobookshelf can keep its data in Postgres. Use this page for the settings, th
 - `DATABASE_LOCK_URL` (optional) is the connection used for the restore lock. It must be direct or session-pooled. When it is unset, the lock uses `DATABASE_URL`.
 - `PG_BIN_DIR` (optional) is the folder that holds `pg_dump` and `pg_restore`. Without it they are found on `PATH`. Their major version must match the server.
 
+## Backups and database role
+
+- A restore runs whatever SQL the backup holds, so only restore backups you made or trust. This matters most for uploaded backups.
+- Give the app a database role without superuser rights. It should own its database and nothing else.
+
 ## Restore lock
 
 Every running instance holds a shared advisory lock (key `7210733`) on its own session. A restore takes the lock exclusively, so:
