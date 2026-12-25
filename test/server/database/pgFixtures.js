@@ -15,7 +15,7 @@ function postgresUrl() {
  * Points the app at the test database and boots Database.init(force) the way the server does.
  * Returns a restore function that puts the environment and globals back.
  */
-async function bootPostgres(Database, force = true) {
+async function bootPostgres(Database, force = true, url = POSTGRES_URL) {
   const saved = {
     DB_DIALECT: process.env.DB_DIALECT,
     DATABASE_URL: process.env.DATABASE_URL,
@@ -24,7 +24,7 @@ async function bootPostgres(Database, force = true) {
     ServerSettings: global.ServerSettings
   }
   process.env.DB_DIALECT = 'postgres'
-  process.env.DATABASE_URL = POSTGRES_URL
+  process.env.DATABASE_URL = url
   global.ConfigPath = fs.mkdtempSync(path.join(os.tmpdir(), 'abs-pg-test-'))
   global.MetadataPath = global.ConfigPath
   global.ServerSettings = { sortingIgnorePrefix: false }
