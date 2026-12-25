@@ -331,7 +331,8 @@ class PostgresAdapter {
   }
 
   safeTextToInteger(expression) {
-    return `CASE WHEN BTRIM(${expression}) ~ '^[+-]?\\d+$' THEN BTRIM(${expression})::integer ELSE NULL END`
+    // numeric, because a timestamp such as 20191105120000 overflows integer
+    return `CASE WHEN BTRIM(${expression}) ~ '^[+-]?\\d+$' THEN BTRIM(${expression})::numeric ELSE NULL END`
   }
 
   groupConcat(expression, orderBy, separator = ', ') {
