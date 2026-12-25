@@ -1,6 +1,7 @@
 const { DataTypes, Model, where, fn, col } = require('sequelize')
 const parseNameString = require('../utils/parsers/parseNameString')
 const { dialectFor } = require('../utils/dialectAdapter')
+const htmlSanitizer = require('../utils/htmlSanitizer')
 
 class Author extends Model {
   constructor(values, options) {
@@ -130,6 +131,7 @@ class Author extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -137,11 +139,11 @@ class Author extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
-        lastFirst: DataTypes.STRING,
-        asin: DataTypes.STRING,
+        name: adapter.textType(),
+        lastFirst: adapter.textType(),
+        asin: adapter.textType(),
         description: DataTypes.TEXT,
-        imagePath: DataTypes.STRING
+        imagePath: adapter.textType()
       },
       {
         sequelize,
@@ -173,11 +175,16 @@ class Author extends Model {
   }
 
   toOldJSON() {
+    let description = this.description
+    if (description) {
+      description = htmlSanitizer.sanitize(description) || null
+    }
+
     return {
       id: this.id,
       asin: this.asin,
       name: this.name,
-      description: this.description,
+      description,
       imagePath: this.imagePath,
       libraryId: this.libraryId,
       addedAt: this.createdAt.valueOf(),

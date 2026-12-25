@@ -3,6 +3,7 @@ const { DataTypes, Model } = require('sequelize')
 const Logger = require('../Logger')
 
 const RSS = require('../libs/rss')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 /**
  * @typedef FeedOptions
@@ -132,7 +133,7 @@ class Feed extends Model {
       serverAddress,
       feedURL: `/feed/${slug}`,
       imageURL: Feed.getFeedImageURL(slug, media.coverPath, entityUpdatedAt),
-      siteURL: `/item/${libraryItem.id}`,
+      siteURL: `/library/${libraryItem.libraryId}/item/${libraryItem.id}`,
       title: media.title,
       description: media.description,
       author: libraryItem.mediaType === 'podcast' ? media.author : media.authorName,
@@ -225,7 +226,7 @@ class Feed extends Model {
       serverAddress,
       feedURL: `/feed/${slug}`,
       imageURL: Feed.getFeedImageURL(slug, firstBookWithCover?.coverPath, entityUpdatedAt),
-      siteURL: `/collection/${collectionExpanded.id}`,
+      siteURL: `/library/${collectionExpanded.libraryId}/collection/${collectionExpanded.id}`,
       title: collectionExpanded.name,
       description: collectionExpanded.description || '',
       author,
@@ -376,6 +377,7 @@ class Feed extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -383,24 +385,24 @@ class Feed extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        slug: DataTypes.STRING,
+        slug: adapter.textType(),
         entityType: DataTypes.STRING,
         entityId: DataTypes.UUID,
         entityUpdatedAt: DataTypes.DATE,
-        serverAddress: DataTypes.STRING,
-        feedURL: DataTypes.STRING,
-        imageURL: DataTypes.STRING,
-        siteURL: DataTypes.STRING,
-        title: DataTypes.STRING,
+        serverAddress: adapter.textType(),
+        feedURL: adapter.textType(),
+        imageURL: adapter.textType(),
+        siteURL: adapter.textType(),
+        title: adapter.textType(),
         description: DataTypes.TEXT,
-        author: DataTypes.STRING,
-        podcastType: DataTypes.STRING,
-        language: DataTypes.STRING,
-        ownerName: DataTypes.STRING,
-        ownerEmail: DataTypes.STRING,
+        author: adapter.textType(),
+        podcastType: adapter.textType(),
+        language: adapter.textType(),
+        ownerName: adapter.textType(),
+        ownerEmail: adapter.textType(),
         explicit: DataTypes.BOOLEAN,
         preventIndexing: DataTypes.BOOLEAN,
-        coverPath: DataTypes.STRING
+        coverPath: adapter.textType()
       },
       {
         sequelize,

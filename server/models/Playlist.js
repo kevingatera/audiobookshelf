@@ -1,6 +1,7 @@
 const { DataTypes, Model, Op } = require('sequelize')
 const Logger = require('../Logger')
 const SocketAuthority = require('../SocketAuthority')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class Playlist extends Model {
   constructor(values, options) {
@@ -212,6 +213,7 @@ class Playlist extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -219,7 +221,7 @@ class Playlist extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
+        name: adapter.textType(),
         description: DataTypes.TEXT
       },
       {

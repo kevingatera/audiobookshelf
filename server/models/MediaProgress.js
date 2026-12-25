@@ -1,6 +1,7 @@
 const { DataTypes, Model } = require('sequelize')
 const Logger = require('../Logger')
 const { isNullOrNaN } = require('../utils')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class MediaProgress extends Model {
   constructor(values, options) {
@@ -55,6 +56,7 @@ class MediaProgress extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -68,7 +70,7 @@ class MediaProgress extends Model {
         currentTime: DataTypes.FLOAT,
         isFinished: DataTypes.BOOLEAN,
         hideFromContinueListening: DataTypes.BOOLEAN,
-        ebookLocation: DataTypes.STRING,
+        ebookLocation: adapter.textType(),
         ebookProgress: DataTypes.FLOAT,
         finishedAt: DataTypes.DATE,
         extraData: DataTypes.JSON,
@@ -209,7 +211,12 @@ class MediaProgress extends Model {
       this.changed('extraData', true)
     }
 
-    this.set(progressPayload)
+    const progressFields = ['duration', 'currentTime', 'isFinished', 'hideFromContinueListening', 'ebookLocation', 'ebookProgress', 'finishedAt']
+    const progressUpdate = {}
+    for (const field of progressFields) {
+      if (progressPayload[field] !== undefined) progressUpdate[field] = progressPayload[field]
+    }
+    this.set(progressUpdate)
 
     // Reset hideFromContinueListening if the progress has changed
     if (this.changed('currentTime') && !progressPayload.hideFromContinueListening) {
@@ -254,10 +261,16 @@ class MediaProgress extends Model {
       if (isNaN(new Date(progressPayload.lastUpdate))) {
         Logger.warn(`[MediaProgress] Invalid date provided for lastUpdate: ${progressPayload.lastUpdate} (media item ${this.mediaItemId})`)
       } else {
-        const escapedDate = this.sequelize.escape(new Date(progressPayload.lastUpdate))
-        Logger.info(`[MediaProgress] Manually setting updatedAt to ${escapedDate} (media item ${this.mediaItemId})`)
+        const updatedAt = new Date(progressPayload.lastUpdate)
+        Logger.info(`[MediaProgress] Manually setting updatedAt to ${updatedAt.toISOString()} (media item ${this.mediaItemId})`)
 
-        await this.sequelize.query(`UPDATE mediaProgresses SET updatedAt = ${escapedDate} WHERE id = '${this.id}'`)
+        // Unquoted names: the Postgres schema was created with quoteIdentifiers off, so it is lower-case
+        await this.sequelize.query('UPDATE mediaProgresses SET updatedAt = :updatedAt WHERE id = :id', {
+          replacements: {
+            updatedAt,
+            id: this.id
+          }
+        })
 
         await this.reload()
       }

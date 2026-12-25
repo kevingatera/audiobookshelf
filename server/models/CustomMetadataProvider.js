@@ -1,4 +1,5 @@
 const { DataTypes, Model } = require('sequelize')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 /**
  * @typedef ClientCustomMetadataProvider
@@ -65,6 +66,7 @@ class CustomMetadataProvider extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -72,10 +74,10 @@ class CustomMetadataProvider extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
+        name: adapter.textType(),
         mediaType: DataTypes.STRING,
-        url: DataTypes.STRING,
-        authHeaderValue: DataTypes.STRING,
+        url: adapter.textType(),
+        authHeaderValue: adapter.textType(),
         extraData: DataTypes.JSON
       },
       {

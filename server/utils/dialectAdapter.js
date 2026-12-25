@@ -1,4 +1,4 @@
-const { Sequelize } = require('sequelize')
+const { Sequelize, DataTypes } = require('sequelize')
 
 /**
  * The only module that knows how SQLite and Postgres differ.
@@ -30,6 +30,14 @@ class SqliteAdapter {
   /** True when the database is a single file that can be copied for backups. */
   get fileBased() {
     return true
+  }
+
+  /**
+   * Model type for free text and URLs. SQLite ignores VARCHAR lengths, so its declared type stays as released.
+   * @param {number} [length]
+   */
+  textType(length) {
+    return DataTypes.STRING(length)
   }
 
   /**
@@ -237,6 +245,11 @@ class PostgresAdapter {
 
   get fileBased() {
     return false
+  }
+
+  /** Postgres enforces VARCHAR lengths, and titles, paths and feed URLs exceed 255. */
+  textType() {
+    return DataTypes.TEXT
   }
 
   column(alias, column) {

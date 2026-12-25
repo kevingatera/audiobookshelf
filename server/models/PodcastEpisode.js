@@ -1,5 +1,6 @@
 const { DataTypes, Model } = require('sequelize')
 const libraryItemsPodcastFilters = require('../utils/queries/libraryItemsPodcastFilters')
+const { dialectFor } = require('../utils/dialectAdapter')
 /**
  * @typedef ChapterObject
  * @property {number} id
@@ -95,6 +96,7 @@ class PodcastEpisode extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -103,16 +105,16 @@ class PodcastEpisode extends Model {
           primaryKey: true
         },
         index: DataTypes.INTEGER,
-        season: DataTypes.STRING,
-        episode: DataTypes.STRING,
-        episodeType: DataTypes.STRING,
-        title: DataTypes.STRING,
-        subtitle: DataTypes.STRING(1000),
+        season: adapter.textType(),
+        episode: adapter.textType(),
+        episodeType: adapter.textType(),
+        title: adapter.textType(),
+        subtitle: adapter.textType(1000),
         description: DataTypes.TEXT,
-        pubDate: DataTypes.STRING,
-        enclosureURL: DataTypes.STRING,
+        pubDate: adapter.textType(),
+        enclosureURL: adapter.textType(),
         enclosureSize: DataTypes.BIGINT,
-        enclosureType: DataTypes.STRING,
+        enclosureType: adapter.textType(),
         publishedAt: DataTypes.DATE,
 
         audioFile: DataTypes.JSON,

@@ -1,4 +1,5 @@
 const { DataTypes, Model } = require('sequelize')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 /**
  * @typedef MediaItemShareObject
@@ -114,6 +115,7 @@ class MediaItemShare extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -123,7 +125,7 @@ class MediaItemShare extends Model {
         },
         mediaItemId: DataTypes.UUID,
         mediaItemType: DataTypes.STRING,
-        slug: DataTypes.STRING,
+        slug: adapter.textType(),
         pash: DataTypes.STRING,
         expiresAt: DataTypes.DATE,
         extraData: DataTypes.JSON,

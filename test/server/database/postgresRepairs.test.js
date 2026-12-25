@@ -1,6 +1,7 @@
 const { expect } = require('chai')
 const { randomUUID } = require('crypto')
 const { bootPostgres, seedLibrary } = require('./pgFixtures')
+const { version } = require('../../../package.json')
 
 // Builds the state an existing fork database has before the repairs ran, then checks the repairs fix it.
 describe('Postgres schema repairs', function () {
@@ -77,7 +78,7 @@ describe('Postgres schema repairs', function () {
   it('collapses duplicate meta rows to the highest version and adds the unique key', async function () {
     const rows = await query('SELECT key, value FROM migrationsMeta ORDER BY key')
     expect(rows.map((r) => r.key)).to.deep.equal(['maxVersion', 'version'])
-    expect(rows.find((r) => r.key === 'version').value).to.equal('2.37.1')
+    expect(rows.find((r) => r.key === 'version').value).to.equal(version)
     const index = await query("SELECT 1 AS found FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'migrationsmeta_key_unique'")
     expect(index).to.have.length(1)
   })
@@ -126,6 +127,28 @@ describe('Postgres schema repairs', function () {
     const [to] = await query('SELECT authorNamesFirstLast FROM libraryItems WHERE mediaId = :id', { id: seeded.bookIds[1] })
     expect(from.authornamesfirstlast).to.not.contain('Moved Writer')
     expect(to.authornamesfirstlast).to.contain('Moved Writer')
+  })
+
+  it('saves long podcast URLs and subtitles on a new schema and on a repaired varchar(255) one', async function () {
+    const columns = [
+      ['podcasts', 'imageURL'],
+      ['podcastEpisodes', 'subtitle'],
+      ['podcastEpisodes', 'enclosureURL']
+    ]
+    const saveLongEpisode = async () => {
+      const podcast = await Database.podcastModel.findByPk(seeded.podId)
+      await podcast.update({ imageURL: 'i'.repeat(283) })
+      const episode = await Database.podcastEpisodeModel.create({ podcastId: seeded.podId, title: 'Long', subtitle: 's'.repeat(2548), enclosureURL: 'u'.repeat(358), extraData: {} })
+      expect((await episode.reload()).subtitle).to.have.length(2548)
+      await episode.destroy()
+      await podcast.update({ imageURL: null })
+    }
+
+    await saveLongEpisode()
+    for (const [table, column] of columns) await Database.sequelize.query(`ALTER TABLE ${table} ALTER COLUMN ${column} TYPE varchar(255)`)
+    const PostgresRepairManager = require('../../../server/managers/PostgresRepairManager')
+    await new PostgresRepairManager(Database.sequelize).run('after')
+    await saveLongEpisode()
   })
 
   it('is idempotent across repeated runs and across a normal boot', async function () {
