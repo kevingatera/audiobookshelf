@@ -13,6 +13,9 @@ const { Sequelize, DataTypes } = require('sequelize')
  */
 
 const SIMPLE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Never generated for a row, so comparing a column with it behaves like comparing with any other unknown id.
+const NIL_UUID = '00000000-0000-0000-0000-000000000000'
 
 class SqliteAdapter {
   /** @param {Sequelize} sequelize */
@@ -201,12 +204,6 @@ class SqliteAdapter {
     return this.sequelize.getQueryInterface().tableExists(name)
   }
 
-  /** True when the database already has at least one table. */
-  async hasTables() {
-    const tables = await this.sequelize.getQueryInterface().showAllTables()
-    return Array.isArray(tables) && tables.length > 0
-  }
-
   /**
    * Lower-cased SQL type of a column, or null when the column does not exist.
    * @param {string} table
@@ -340,7 +337,8 @@ class PostgresAdapter {
   }
 
   safeTextToInteger(expression) {
-    return `CASE WHEN BTRIM(${expression}) ~ '^[+-]?\\d+$' THEN BTRIM(${expression})::integer ELSE NULL END`
+    // numeric, because a timestamp such as 20191105120000 overflows integer
+    return `CASE WHEN BTRIM(${expression}) ~ '^[+-]?\\d+$' THEN BTRIM(${expression})::numeric ELSE NULL END`
   }
 
   groupConcat(expression, orderBy, separator = ', ') {
@@ -355,12 +353,6 @@ class PostgresAdapter {
     const toNumber = (value) => (value === null ? null : Number(value))
     this.sequelize.connectionManager.oidParserMap.set(20, toNumber)
     this.sequelize.connectionManager.oidParserMap.set(1700, toNumber)
-  }
-
-  /** True when the public schema has at least one table. */
-  async hasTables() {
-    const [row] = await this.sequelize.query(`SELECT 1 AS found FROM information_schema.tables WHERE table_schema = current_schema() LIMIT 1`, { type: Sequelize.QueryTypes.SELECT })
-    return !!row
   }
 
   /**
@@ -397,6 +389,33 @@ class PostgresAdapter {
       { replacements: { table, name }, type: Sequelize.QueryTypes.SELECT }
     )
     return !!row
+  }
+}
+
+/** Makes Sequelize's Postgres queries accept and return what they do on SQLite. */
+function adaptPostgresQueries(queryGenerator) {
+  const { escape, format, getQueryOrders, _getMinifiedAlias } = queryGenerator
+
+  // Postgres cuts identifiers at 63 bytes, which loses columns of deep includes. Only those are renamed,
+  // because raw ORDER BY literals refer to the shorter aliases by name.
+  queryGenerator._getMinifiedAlias = function (alias, tableName, options) {
+    return alias.length > 63 ? _getMinifiedAlias.call(this, alias, tableName, options) : alias
+  }
+
+  // A non-UUID compared with a uuid column throws 22P02 instead of matching nothing. Writes carry a context and still fail.
+  const comparable = (value, field, options) => (field?.type?.key === 'UUID' && typeof value === 'string' && !options?.context && !UUID.test(value) ? NIL_UUID : value)
+  queryGenerator.escape = function (value, field, options) {
+    return escape.call(this, comparable(value, field, options), field, options)
+  }
+  queryGenerator.format = function (value, field, options, bindParam) {
+    return format.call(this, comparable(value, field, options), field, options, bindParam)
+  }
+
+  // SQLite sorts NULL below every value, Postgres above.
+  const nullsAsSqlite = (order) => order.replace(/ ASC$/i, ' ASC NULLS FIRST').replace(/ DESC$/i, ' DESC NULLS LAST')
+  queryGenerator.getQueryOrders = function (options, model, subQuery) {
+    const orders = getQueryOrders.call(this, options, model, subQuery)
+    return { mainQueryOrder: orders.mainQueryOrder.map(nullsAsSqlite), subQueryOrder: orders.subQueryOrder.map(nullsAsSqlite) }
   }
 }
 
@@ -442,7 +461,9 @@ function resolveDialect(env = process.env) {
 function createSequelize({ dialect, storage, databaseUrl, logging = false, benchmark = false }) {
   if (dialect === 'postgres') {
     if (!databaseUrl) throw new Error('DATABASE_URL is required for the postgres dialect')
-    return new Sequelize(databaseUrl, { dialect: 'postgres', logging, benchmark, quoteIdentifiers: false })
+    const sequelize = new Sequelize(databaseUrl, { dialect: 'postgres', logging, benchmark, quoteIdentifiers: false, minifyAliases: true })
+    adaptPostgresQueries(sequelize.dialect.queryGenerator)
+    return sequelize
   }
   return new Sequelize({ dialect: 'sqlite', storage, logging, benchmark, transactionType: 'IMMEDIATE' })
 }
