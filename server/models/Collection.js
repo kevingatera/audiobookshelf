@@ -96,7 +96,7 @@ class Collection extends Model {
           return null
         }
 
-        this.books = books
+        c.books = books
 
         const collectionExpanded = c.toOldJSONExpanded()
 
@@ -208,7 +208,7 @@ class Collection extends Model {
           }
         }
       ],
-      order: [Sequelize.literal('`collectionBook.order` ASC')]
+      order: [Sequelize.literal('collectionBook."order" ASC')]
     })
   }
 

@@ -78,6 +78,25 @@ describe('Postgres query smoke', function () {
     }
   })
 
+  it('shows no series to a user with an empty tag allow-list', async function () {
+    const { libraryId } = await seed()
+    const user = { id: randomUUID(), type: 'user', permissions: { accessAllTags: false, itemTagsSelected: [] }, canAccessExplicitContent: true, extraData: {} }
+    const library = { id: libraryId, mediaType: 'book', settings: { hideSingleBookSeries: false, onlyShowLaterBooksInContinueSeries: false, collapseSeries: false } }
+    const filtered = await require('../../../server/utils/queries/seriesFilters').getFilteredSeries(library, user, 'all', 'name', false, [], 10, 0)
+    expect(filtered.series).to.have.length(0)
+    const recent = await require('../../../server/utils/queries/libraryFilters').getSeriesMostRecentlyAdded(library, user, [], 10)
+    expect(recent.series).to.have.length(0)
+  })
+
+  it('keeps the lastUpdate a client sends with its media progress', async function () {
+    const { libraryId } = await seed()
+    const user = await Database.userModel.create({ id: randomUUID(), username: `mp-${randomUUID()}`, pash: null, type: 'user', isActive: true, extraData: {}, permissions: { accessAllTags: true } })
+    const item = await Database.libraryItemModel.findOne({ where: { libraryId, mediaType: 'book' } })
+    const progress = await Database.mediaProgressModel.create({ userId: user.id, mediaItemId: item.mediaId, mediaItemType: 'book', duration: 60, currentTime: 1, extraData: {} })
+    await progress.applyProgressUpdate({ currentTime: 2, lastUpdate: Date.UTC(2020, 0, 2) })
+    expect(progress.updatedAt.toISOString()).to.equal('2020-01-02T00:00:00.000Z')
+  })
+
   it('returns the next unread book in Continue Series when only later books are shown', async function () {
     const { libraryId } = await seedLibrary(Database)
     const M = Database.models
