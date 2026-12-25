@@ -77,7 +77,8 @@ module.exports = {
       attrQuery = `SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ${Database.adapter.jsonArrayContainsValue(`b.${filterGroup}`, 'filterValue')} > 0`
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'authors') {
-      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND ba.authorId = :filterValue'
+      // Compared as text: the value comes from the client, and Postgres rejects a non-UUID for a uuid column
+      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND CAST(ba.authorId AS TEXT) = :filterValue'
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'publishers') {
       attrQuery = 'SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND b.publisher = :filterValue'

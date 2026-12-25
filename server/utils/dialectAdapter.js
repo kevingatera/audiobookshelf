@@ -17,6 +17,9 @@ const POSTGRES_APPLICATION_NAME = `audiobookshelf-${randomUUID()}`
  */
 
 const SIMPLE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Never generated for a row, so comparing a column with it behaves like comparing with any other unknown id.
+const NIL_UUID = '00000000-0000-0000-0000-000000000000'
 
 class SqliteAdapter {
   /** @param {Sequelize} sequelize */
@@ -394,12 +397,21 @@ class PostgresAdapter {
 
 /** Makes Sequelize's Postgres queries accept and return what they do on SQLite. */
 function adaptPostgresQueries(queryGenerator) {
-  const { getQueryOrders, _getMinifiedAlias } = queryGenerator
+  const { escape, format, getQueryOrders, _getMinifiedAlias } = queryGenerator
 
   // Postgres cuts identifiers at 63 bytes, which loses columns of deep includes. Only those are renamed,
   // because raw ORDER BY literals refer to the shorter aliases by name.
   queryGenerator._getMinifiedAlias = function (alias, tableName, options) {
     return alias.length > 63 ? _getMinifiedAlias.call(this, alias, tableName, options) : alias
+  }
+
+  // A non-UUID compared with a uuid column throws 22P02 instead of matching nothing. Writes carry a context and still fail.
+  const comparable = (value, field, options) => (field?.type?.key === 'UUID' && typeof value === 'string' && !options?.context && !UUID.test(value) ? NIL_UUID : value)
+  queryGenerator.escape = function (value, field, options) {
+    return escape.call(this, comparable(value, field, options), field, options)
+  }
+  queryGenerator.format = function (value, field, options, bindParam) {
+    return format.call(this, comparable(value, field, options), field, options, bindParam)
   }
 
   // SQLite sorts NULL below every value, Postgres above.
