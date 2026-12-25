@@ -200,8 +200,8 @@ class Database {
     }
 
     if (!this.adapter.fileBased && !force) {
-      // A postgres database without users is new. Sync creates whichever model tables are missing.
-      this.isNew = !(await this.adapter.hasUsers())
+      // Judged by the app's own table, so unrelated tables or an interrupted first start do not count
+      this.isNew = !(await this.adapter.tableExists('users'))
     }
 
     // Repairs that must run before MigrationManager reads its version rows
@@ -342,7 +342,7 @@ class Database {
     await this.init()
   }
 
-  buildModels(force = false) {
+  async buildModels(force = false) {
     require('./models/User').init(this.sequelize)
     require('./models/Session').init(this.sequelize)
     require('./models/ApiKey').init(this.sequelize)
@@ -369,10 +369,12 @@ class Database {
     require('./models/CustomMetadataProvider').init(this.sequelize)
     require('./models/MediaItemShare').init(this.sequelize)
 
-    if (!this.adapter.fileBased && !force && !this.isNew) {
-      // Existing postgres schemas are maintained by migrations, not by sync
-      Logger.info('[Database] Skipping sequelize.sync for existing postgres schema')
-      return Promise.resolve()
+    if (!this.adapter.fileBased && !force) {
+      // Only missing tables are created. Syncing an existing one fails on its indexes, whose names Postgres folded.
+      for (const model of this.sequelize.modelManager.getModelsTopoSortedByForeignKey().reverse()) {
+        if (!(await this.adapter.tableExists(model.getTableName()))) await model.sync()
+      }
+      return
     }
 
     return this.sequelize.sync({ force, alter: false })
