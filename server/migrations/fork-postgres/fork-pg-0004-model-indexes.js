@@ -39,7 +39,13 @@ module.exports = {
         const base = (index.name || `${table}_${index.fields.join('_')}${index.unique ? '_unique' : ''}`).toLowerCase()
         const name = await unusedRelationName(sequelize, base)
         logger.info(`[fork-pg-0004-model-indexes] Creating index ${name} on ${table} (${index.fields.join(', ')})`)
-        await sequelize.getQueryInterface().addIndex(table, index.fields, { name, unique: index.unique })
+        try {
+          await sequelize.getQueryInterface().addIndex(table, index.fields, { name, unique: index.unique })
+        } catch (error) {
+          // 23505: rows already share these values. Which one to keep is the owner's call, so start without the index.
+          if (error.original?.code !== '23505') throw error
+          logger.warn(`[fork-pg-0004-model-indexes] Skipping unique index ${name} on ${table} (${index.fields.join(', ')}): existing rows have the same values. No rows were changed.`)
+        }
       }
     }
   }
