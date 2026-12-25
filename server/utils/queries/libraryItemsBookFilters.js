@@ -314,7 +314,8 @@ module.exports = {
    */
   async getCollapseSeriesBooksToExclude(bookFindOptions, seriesWhere, replacements = {}) {
     const allSeries = await Database.seriesModel.findAll({
-      attributes: ['id', 'name', Sequelize.literal(`(SELECT count(*) FROM bookSeries bs WHERE bs.seriesId = series.id) AS ${Database.adapter.aliasAs('numBooks')}`)],
+      // Sequelize keeps only tuple aliases, and Postgres folds them to lower case
+      attributes: ['id', 'name', [Sequelize.literal('(SELECT count(*) FROM bookSeries bs WHERE bs.seriesId = series.id)'), 'num_books']],
       distinct: true,
       subQuery: false,
       replacements,
@@ -342,7 +343,7 @@ module.exports = {
           booksToInclude.push(book.id)
           bookSeriesToInclude.push({
             id: book.bookSeries.id,
-            numBooks: s.dataValues.numBooks,
+            numBooks: s.dataValues.num_books,
             libraryItemIds: s.books?.map((b) => b.libraryItem.id) || []
           })
           booksToExclude = booksToExclude.filter((bid) => bid !== book.id)
@@ -459,10 +460,11 @@ module.exports = {
       })
     } else if (filterGroup === 'ebooks' && filterValue === 'supplementary') {
       // TODO: Temp workaround for filtering supplementary ebook
-      // libraryFiles is json on Postgres, so match its text form
-      libraryItemWhere[Sequelize.Op.and] = [Sequelize.where(Sequelize.literal(`CAST(${Database.adapter.column('libraryItem', 'libraryFiles')} AS TEXT)`), { [Sequelize.Op.like]: '%"isSupplementary":true%' })]
+      // libraryFiles is json on Postgres, so match its text form. It stays unqualified because the collapse
+      // series query joins the table as books->libraryItem.
+      libraryItemWhere[Sequelize.Op.and] = [Sequelize.where(Sequelize.literal('CAST(libraryFiles AS TEXT)'), { [Sequelize.Op.like]: '%"isSupplementary":true%' })]
     } else if (filterGroup === 'ebooks' && filterValue === 'no-supplementary') {
-      libraryItemWhere[Sequelize.Op.and] = [Sequelize.where(Sequelize.literal(`CAST(${Database.adapter.column('libraryItem', 'libraryFiles')} AS TEXT)`), { [Sequelize.Op.notLike]: '%"isSupplementary":true%' })]
+      libraryItemWhere[Sequelize.Op.and] = [Sequelize.where(Sequelize.literal('CAST(libraryFiles AS TEXT)'), { [Sequelize.Op.notLike]: '%"isSupplementary":true%' })]
     } else if (filterGroup === 'missing' && filterValue === 'authors') {
       authorInclude = {
         model: Database.authorModel,
