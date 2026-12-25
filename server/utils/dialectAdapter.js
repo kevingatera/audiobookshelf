@@ -392,9 +392,15 @@ class PostgresAdapter {
   }
 }
 
-/** Makes Sequelize's Postgres queries order rows as they do on SQLite. */
+/** Makes Sequelize's Postgres queries accept and return what they do on SQLite. */
 function adaptPostgresQueries(queryGenerator) {
-  const { getQueryOrders } = queryGenerator
+  const { getQueryOrders, _getMinifiedAlias } = queryGenerator
+
+  // Postgres cuts identifiers at 63 bytes, which loses columns of deep includes. Only those are renamed,
+  // because raw ORDER BY literals refer to the shorter aliases by name.
+  queryGenerator._getMinifiedAlias = function (alias, tableName, options) {
+    return alias.length > 63 ? _getMinifiedAlias.call(this, alias, tableName, options) : alias
+  }
 
   // SQLite sorts NULL below every value, Postgres above.
   const nullsAsSqlite = (order) => order.replace(/ ASC$/i, ' ASC NULLS FIRST').replace(/ DESC$/i, ' DESC NULLS LAST')
@@ -451,6 +457,7 @@ function createSequelize({ dialect, storage, databaseUrl, logging = false, bench
       logging,
       benchmark,
       quoteIdentifiers: false,
+      minifyAliases: true,
       hooks: {
         // Sequelize copies the URL's query parameters over dialectOptions, so the tag is set on each connection after that.
         beforeConnect: (config) => {
