@@ -392,6 +392,18 @@ class PostgresAdapter {
   }
 }
 
+/** Makes Sequelize's Postgres queries order rows as they do on SQLite. */
+function adaptPostgresQueries(queryGenerator) {
+  const { getQueryOrders } = queryGenerator
+
+  // SQLite sorts NULL below every value, Postgres above.
+  const nullsAsSqlite = (order) => order.replace(/ ASC$/i, ' ASC NULLS FIRST').replace(/ DESC$/i, ' DESC NULLS LAST')
+  queryGenerator.getQueryOrders = function (options, model, subQuery) {
+    const orders = getQueryOrders.call(this, options, model, subQuery)
+    return { mainQueryOrder: orders.mainQueryOrder.map(nullsAsSqlite), subQueryOrder: orders.subQueryOrder.map(nullsAsSqlite) }
+  }
+}
+
 const adapters = new WeakMap()
 
 /**
@@ -434,7 +446,7 @@ function resolveDialect(env = process.env) {
 function createSequelize({ dialect, storage, databaseUrl, logging = false, benchmark = false }) {
   if (dialect === 'postgres') {
     if (!databaseUrl) throw new Error('DATABASE_URL is required for the postgres dialect')
-    return new Sequelize(databaseUrl, {
+    const sequelize = new Sequelize(databaseUrl, {
       dialect: 'postgres',
       logging,
       benchmark,
@@ -446,6 +458,8 @@ function createSequelize({ dialect, storage, databaseUrl, logging = false, bench
         }
       }
     })
+    adaptPostgresQueries(sequelize.dialect.queryGenerator)
+    return sequelize
   }
   return new Sequelize({ dialect: 'sqlite', storage, logging, benchmark, transactionType: 'IMMEDIATE' })
 }
