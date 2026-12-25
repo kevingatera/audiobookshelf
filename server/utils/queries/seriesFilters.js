@@ -3,6 +3,15 @@ const Logger = require('../../Logger')
 const Database = require('../../Database')
 const libraryItemsBookFilters = require('./libraryItemsBookFilters')
 
+/**
+ * Subquery attribute with an output alias. The alias is quoted by the adapter so Postgres keeps its case.
+ * @param {string} expression
+ * @param {string} alias
+ */
+function aliasedLiteral(expression, alias) {
+  return Sequelize.literal(`${expression} AS ${Database.adapter.aliasAs(alias)}`)
+}
+
 module.exports = {
   decode(text) {
     try {
@@ -65,10 +74,11 @@ module.exports = {
     // TODO: Simplify and break-out
     let attrQuery = null
     if (['genres', 'tags', 'narrators'].includes(filterGroup)) {
-      attrQuery = `SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (SELECT count(*) FROM json_each(b.${filterGroup}) WHERE json_valid(b.${filterGroup}) AND json_each.value = :filterValue) > 0`
+      attrQuery = `SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ${Database.adapter.jsonArrayContainsValue(`b.${filterGroup}`, 'filterValue')} > 0`
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'authors') {
-      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND ba.authorId = :filterValue'
+      // Compared as text: the value comes from the client, and Postgres rejects a non-UUID for a uuid column
+      attrQuery = 'SELECT count(*) FROM books b, bookSeries bs, bookAuthors ba WHERE bs.seriesId = series.id AND bs.bookId = b.id AND ba.bookId = b.id AND CAST(ba.authorId AS TEXT) = :filterValue'
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'publishers') {
       attrQuery = 'SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id AND b.publisher = :filterValue'
@@ -78,18 +88,18 @@ module.exports = {
       userPermissionBookWhere.replacements.filterValue = filterValue
     } else if (filterGroup === 'progress') {
       if (filterValue === 'not-finished') {
-        attrQuery = 'SELECT count(*) FROM books b, bookSeries bs LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished IS NULL OR mp.isFinished = 0)'
+        attrQuery = 'SELECT count(*) FROM books b INNER JOIN bookSeries bs ON bs.bookId = b.id LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished IS NULL OR mp.isFinished = ' + Database.adapter.bool(false) + ')'
         userPermissionBookWhere.replacements.userId = user.id
       } else if (filterValue === 'finished') {
-        const progQuery = 'SELECT count(*) FROM books b, bookSeries bs LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished IS NULL OR mp.isFinished = 0)'
+        const progQuery = 'SELECT count(*) FROM books b INNER JOIN bookSeries bs ON bs.bookId = b.id LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished IS NULL OR mp.isFinished = ' + Database.adapter.bool(false) + ')'
         seriesWhere.push(Sequelize.where(Sequelize.literal(`(${progQuery})`), 0))
         userPermissionBookWhere.replacements.userId = user.id
       } else if (filterValue === 'not-started') {
-        const progQuery = 'SELECT count(*) FROM books b, bookSeries bs LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished = 1 OR mp.currentTime > 0)'
+        const progQuery = 'SELECT count(*) FROM books b INNER JOIN bookSeries bs ON bs.bookId = b.id LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.isFinished = ' + Database.adapter.bool(true) + ' OR mp.currentTime > 0)'
         seriesWhere.push(Sequelize.where(Sequelize.literal(`(${progQuery})`), 0))
         userPermissionBookWhere.replacements.userId = user.id
       } else if (filterValue === 'in-progress') {
-        attrQuery = 'SELECT count(*) FROM books b, bookSeries bs LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.currentTime > 0 OR mp.ebookProgress > 0) AND mp.isFinished = 0'
+        attrQuery = 'SELECT count(*) FROM books b INNER JOIN bookSeries bs ON bs.bookId = b.id LEFT OUTER JOIN mediaProgresses mp ON mp.mediaItemId = b.id AND mp.userId = :userId WHERE bs.seriesId = series.id AND bs.bookId = b.id AND (mp.currentTime > 0 OR mp.ebookProgress > 0) AND mp.isFinished = ' + Database.adapter.bool(false)
         userPermissionBookWhere.replacements.userId = user.id
       }
     }
@@ -100,15 +110,15 @@ module.exports = {
       if (!attrQuery) attrQuery = 'SELECT count(*) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND bs.bookId = b.id'
 
       if (!user.canAccessExplicitContent) {
-        attrQuery += ' AND b.explicit = 0'
+        attrQuery += ` AND b.explicit = ${Database.adapter.bool(false)}`
       }
       if (!user.permissions?.accessAllTags && !user.permissions?.selectedTagsNotAccessible && !user.permissions?.itemTagsSelected?.length) {
-        attrQuery += ' AND 0'
+        attrQuery += ` AND ${Database.adapter.bool(false)}`
       } else if (!user.permissions?.accessAllTags && user.permissions?.itemTagsSelected?.length) {
         if (user.permissions.selectedTagsNotAccessible) {
-          attrQuery += ' AND (SELECT count(*) FROM json_each(tags) WHERE json_valid(tags) AND json_each.value IN (:userTagsSelected)) = 0'
+          attrQuery += ` AND ${Database.adapter.jsonArrayContainsAny('tags', 'userTagsSelected')} = 0`
         } else {
-          attrQuery += ' AND (SELECT count(*) FROM json_each(tags) WHERE json_valid(tags) AND json_each.value IN (:userTagsSelected)) > 0'
+          attrQuery += ` AND ${Database.adapter.jsonArrayContainsAny('tags', 'userTagsSelected')} > 0`
         }
       }
     }
@@ -129,25 +139,26 @@ module.exports = {
     // Handle sort order
     const dir = sortDesc ? 'DESC' : 'ASC'
     if (sortBy === 'numBooks') {
-      seriesAttributes.include.push([Sequelize.literal('(SELECT count(*) FROM bookSeries bs WHERE bs.seriesId = series.id)'), 'numBooks'])
-      order.push(['numBooks', dir])
+      seriesAttributes.include.push(aliasedLiteral('(SELECT count(*) FROM bookSeries bs WHERE bs.seriesId = series.id)', 'numBooks'))
+      order.push([Sequelize.literal(Database.adapter.aliasAs('numBooks')), dir])
     } else if (sortBy === 'addedAt') {
       order.push(['createdAt', dir])
     } else if (sortBy === 'name') {
       if (global.ServerSettings.sortingIgnorePrefix) {
-        order.push([Sequelize.literal('nameIgnorePrefix COLLATE NOCASE'), dir])
+        order.push([Sequelize.literal(Database.adapter.noCaseOrder('nameIgnorePrefix')), dir])
       } else {
-        order.push([Sequelize.literal('`series`.`name` COLLATE NOCASE'), dir])
+        order.push([Sequelize.literal(Database.adapter.noCaseOrder(Database.adapter.column('series', 'name'))), dir])
       }
     } else if (sortBy === 'totalDuration') {
-      seriesAttributes.include.push([Sequelize.literal('(SELECT SUM(b.duration) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)'), 'totalDuration'])
-      order.push(['totalDuration', dir])
+      // Read back below, so it needs the tuple form, with a lower-case alias for Postgres
+      seriesAttributes.include.push([Sequelize.literal('(SELECT SUM(b.duration) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)'), 'total_duration'])
+      order.push([Sequelize.literal('total_duration'), dir])
     } else if (sortBy === 'lastBookAdded') {
-      seriesAttributes.include.push([Sequelize.literal('(SELECT MAX(b.createdAt) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)'), 'mostRecentBookAdded'])
-      order.push(['mostRecentBookAdded', dir])
+      seriesAttributes.include.push(aliasedLiteral('(SELECT MAX(b.createdAt) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)', 'mostRecentBookAdded'))
+      order.push([Sequelize.literal(Database.adapter.aliasAs('mostRecentBookAdded')), dir])
     } else if (sortBy === 'lastBookUpdated') {
-      seriesAttributes.include.push([Sequelize.literal('(SELECT MAX(b.updatedAt) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)'), 'mostRecentBookUpdated'])
-      order.push(['mostRecentBookUpdated', dir])
+      seriesAttributes.include.push(aliasedLiteral('(SELECT MAX(b.updatedAt) FROM books b, bookSeries bs WHERE bs.seriesId = series.id AND b.id = bs.bookId)', 'mostRecentBookUpdated'))
+      order.push([Sequelize.literal(Database.adapter.aliasAs('mostRecentBookUpdated')), dir])
     } else if (sortBy === 'random') {
       order.push(Database.sequelize.random())
     }
@@ -187,11 +198,12 @@ module.exports = {
 
     // Map series to old series
     const allOldSeries = []
+
     for (const s of series) {
       const oldSeries = s.toOldJSON()
 
-      if (s.dataValues.totalDuration) {
-        oldSeries.totalDuration = s.dataValues.totalDuration
+      if (s.dataValues.total_duration) {
+        oldSeries.totalDuration = s.dataValues.total_duration
       }
 
       if (s.feeds?.length) {

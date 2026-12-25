@@ -66,14 +66,15 @@ module.exports = {
         [Sequelize.Op.and]: [Sequelize.literal(matchAuthor), { libraryId }]
       },
       attributes: {
-        include: [[Sequelize.literal('(SELECT count(*) FROM bookAuthors ba WHERE ba.authorId = author.id)'), 'numBooks']]
+        // Sequelize keeps only tuple aliases, and Postgres folds them to lower case
+        include: [[Sequelize.literal('(SELECT count(*) FROM bookAuthors ba WHERE ba.authorId = author.id)'), 'num_books']]
       },
       limit,
       offset
     })
     const authorMatches = []
     for (const author of authors) {
-      const oldAuthor = author.toOldJSONExpanded(author.dataValues.numBooks)
+      const oldAuthor = author.toOldJSONExpanded(author.dataValues.num_books)
       authorMatches.push(oldAuthor)
     }
     return authorMatches

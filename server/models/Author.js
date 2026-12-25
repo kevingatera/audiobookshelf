@@ -1,5 +1,6 @@
 const { DataTypes, Model, where, fn, col } = require('sequelize')
 const parseNameString = require('../utils/parsers/parseNameString')
+const { dialectFor } = require('../utils/dialectAdapter')
 const htmlSanitizer = require('../utils/htmlSanitizer')
 
 class Author extends Model {
@@ -149,10 +150,7 @@ class Author extends Model {
         indexes: [
           {
             fields: [
-              {
-                name: 'name',
-                collate: 'NOCASE'
-              }
+              dialectFor(sequelize).indexField('name')
             ]
           },
           // {

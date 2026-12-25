@@ -262,7 +262,8 @@ class MediaProgress extends Model {
         const updatedAt = new Date(progressPayload.lastUpdate)
         Logger.info(`[MediaProgress] Manually setting updatedAt to ${updatedAt.toISOString()} (media item ${this.mediaItemId})`)
 
-        await this.sequelize.query('UPDATE "mediaProgresses" SET "updatedAt" = :updatedAt WHERE "id" = :id', {
+        // Unquoted names: the Postgres schema was created with quoteIdentifiers off, so it is lower-case
+        await this.sequelize.query('UPDATE mediaProgresses SET updatedAt = :updatedAt WHERE id = :id', {
           replacements: {
             updatedAt,
             id: this.id
