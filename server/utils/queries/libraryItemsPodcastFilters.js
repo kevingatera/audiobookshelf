@@ -368,6 +368,8 @@ module.exports = {
 
     const matchTitle = textSearchQuery.matchExpression('podcast.title')
     const matchAuthor = textSearchQuery.matchExpression('podcast.author')
+    // Not Op.substring, which is case-sensitive on Postgres
+    const identifierPattern = Database.sequelize.escape(`%${query}%`)
 
     // Search title, author, itunesId, itunesArtistId
     const podcasts = await Database.podcastModel.findAll({
@@ -376,16 +378,8 @@ module.exports = {
           [Sequelize.Op.or]: [
             Sequelize.literal(matchTitle),
             Sequelize.literal(matchAuthor),
-            {
-              itunesId: {
-                [Sequelize.Op.substring]: query
-              }
-            },
-            {
-              itunesArtistId: {
-                [Sequelize.Op.substring]: query
-              }
-            }
+            Sequelize.literal(Database.adapter.like('podcast.itunesId', identifierPattern)),
+            Sequelize.literal(Database.adapter.like('podcast.itunesArtistId', identifierPattern))
           ]
         },
         ...userPermissionPodcastWhere.podcastWhere
