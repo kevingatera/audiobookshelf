@@ -112,7 +112,7 @@ module.exports = {
         attrQuery += ` AND b.explicit = ${Database.adapter.bool(false)}`
       }
       if (!user.permissions?.accessAllTags && !user.permissions?.selectedTagsNotAccessible && !user.permissions?.itemTagsSelected?.length) {
-        attrQuery += ' AND 0'
+        attrQuery += ` AND ${Database.adapter.bool(false)}`
       } else if (!user.permissions?.accessAllTags && user.permissions?.itemTagsSelected?.length) {
         if (user.permissions.selectedTagsNotAccessible) {
           attrQuery += ` AND ${Database.adapter.jsonArrayContainsAny('tags', 'userTagsSelected')} = 0`
