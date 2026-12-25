@@ -50,6 +50,13 @@ function queryTests(getDatabase) {
     expect((await books('publishedDecades', '2000', 'media.metadata.title', false, false)).count).to.equal(2)
   })
 
+  it('sorts and filters a full date by its year', async () => {
+    await Database.bookModel.update({ publishedYear: '2001-06-15' }, { where: { id: seed.bookIds[1] } })
+    const sorted = await books(null, null, 'media.metadata.publishedYear', true, false)
+    expect(sorted.libraryItems.map((item) => item.media.publishedYear)).to.deep.equal(['2002', '2001-06-15', '2000'])
+    expect((await books('publishedDecades', '2000', 'media.metadata.title', false, false)).count).to.equal(3)
+  })
+
   it('puts a missing published year first ascending and last descending', async () => {
     await Database.bookModel.update({ publishedYear: null }, { where: { id: seed.bookIds[1] } })
     const years = async (desc) => (await books(null, null, 'media.metadata.publishedYear', desc, false)).libraryItems.map((item) => item.media.publishedYear)
