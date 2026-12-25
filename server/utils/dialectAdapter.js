@@ -343,16 +343,6 @@ class PostgresAdapter {
   }
 
   /**
-   * True once the app has created a user. Other tables can be unrelated to the app or left by an
-   * interrupted first start, and sync must still run for those databases.
-   */
-  async hasUsers() {
-    if (!(await this.tableExists('users'))) return false
-    const [row] = await this.sequelize.query('SELECT 1 AS found FROM users LIMIT 1', { type: Sequelize.QueryTypes.SELECT })
-    return !!row
-  }
-
-  /**
    * Physical names are lower-case, so match case-insensitively with bound values.
    * @param {string} name
    */
