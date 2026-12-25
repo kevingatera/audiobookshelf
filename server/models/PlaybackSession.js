@@ -1,6 +1,7 @@
 const { DataTypes, Model } = require('sequelize')
 
 const oldPlaybackSession = require('../objects/PlaybackSession')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class PlaybackSession extends Model {
   constructor(values, options) {
@@ -172,6 +173,7 @@ class PlaybackSession extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -181,16 +183,16 @@ class PlaybackSession extends Model {
         },
         mediaItemId: DataTypes.UUID,
         mediaItemType: DataTypes.STRING,
-        displayTitle: DataTypes.STRING,
-        displayAuthor: DataTypes.STRING,
+        displayTitle: adapter.textType(),
+        displayAuthor: adapter.textType(),
         duration: DataTypes.FLOAT,
         playMethod: DataTypes.INTEGER,
         mediaPlayer: DataTypes.STRING,
         startTime: DataTypes.FLOAT,
         currentTime: DataTypes.FLOAT,
         serverVersion: DataTypes.STRING,
-        coverPath: DataTypes.STRING,
-        timeListening: DataTypes.INTEGER,
+        coverPath: adapter.textType(),
+        timeListening: DataTypes.FLOAT,
         mediaMetadata: DataTypes.JSON,
         date: DataTypes.STRING,
         dayOfWeek: DataTypes.STRING,

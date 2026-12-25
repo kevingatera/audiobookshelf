@@ -3,6 +3,7 @@ const { getTitlePrefixAtEnd, getTitleIgnorePrefix } = require('../utils')
 const Logger = require('../Logger')
 const libraryItemsPodcastFilters = require('../utils/queries/libraryItemsPodcastFilters')
 const htmlSanitizer = require('../utils/htmlSanitizer')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 /**
  * @typedef PodcastExpandedProperties
@@ -125,6 +126,7 @@ class Podcast extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -132,18 +134,18 @@ class Podcast extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        title: DataTypes.STRING,
-        titleIgnorePrefix: DataTypes.STRING,
-        author: DataTypes.STRING,
-        releaseDate: DataTypes.STRING,
-        feedURL: DataTypes.STRING,
-        imageURL: DataTypes.STRING,
+        title: adapter.textType(),
+        titleIgnorePrefix: adapter.textType(),
+        author: adapter.textType(),
+        releaseDate: adapter.textType(),
+        feedURL: adapter.textType(),
+        imageURL: adapter.textType(),
         description: DataTypes.TEXT,
-        itunesPageURL: DataTypes.STRING,
+        itunesPageURL: adapter.textType(),
         itunesId: DataTypes.STRING,
         itunesArtistId: DataTypes.STRING,
-        language: DataTypes.STRING,
-        podcastType: DataTypes.STRING,
+        language: adapter.textType(),
+        podcastType: adapter.textType(),
         explicit: DataTypes.BOOLEAN,
 
         autoDownloadEpisodes: DataTypes.BOOLEAN,
@@ -151,7 +153,7 @@ class Podcast extends Model {
         lastEpisodeCheck: DataTypes.DATE,
         maxEpisodesToKeep: DataTypes.INTEGER,
         maxNewEpisodesToDownload: DataTypes.INTEGER,
-        coverPath: DataTypes.STRING,
+        coverPath: adapter.textType(),
         tags: DataTypes.JSON,
         genres: DataTypes.JSON,
         numEpisodes: DataTypes.INTEGER

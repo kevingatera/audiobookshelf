@@ -1,4 +1,5 @@
 const { DataTypes, Model } = require('sequelize')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class LibraryFolder extends Model {
   constructor(values, options) {
@@ -21,6 +22,7 @@ class LibraryFolder extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -28,7 +30,7 @@ class LibraryFolder extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        path: DataTypes.STRING
+        path: adapter.textType()
       },
       {
         sequelize,

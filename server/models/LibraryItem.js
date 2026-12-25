@@ -739,6 +739,7 @@ class LibraryItem extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -747,8 +748,8 @@ class LibraryItem extends Model {
           primaryKey: true
         },
         ino: DataTypes.STRING,
-        path: DataTypes.STRING,
-        relPath: DataTypes.STRING,
+        path: adapter.textType(),
+        relPath: adapter.textType(),
         mediaId: DataTypes.UUID,
         mediaType: DataTypes.STRING,
         isFile: DataTypes.BOOLEAN,
@@ -762,10 +763,10 @@ class LibraryItem extends Model {
         lastScanVersion: DataTypes.STRING,
         libraryFiles: DataTypes.JSON,
         extraData: DataTypes.JSON,
-        title: DataTypes.STRING,
-        titleIgnorePrefix: DataTypes.STRING,
-        authorNamesFirstLast: DataTypes.STRING,
-        authorNamesLastFirst: DataTypes.STRING
+        title: adapter.textType(),
+        titleIgnorePrefix: adapter.textType(),
+        authorNamesFirstLast: adapter.textType(),
+        authorNamesLastFirst: adapter.textType()
       },
       {
         sequelize,

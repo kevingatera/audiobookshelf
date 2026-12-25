@@ -139,6 +139,7 @@ class Book extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -146,19 +147,19 @@ class Book extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        title: DataTypes.STRING,
-        titleIgnorePrefix: DataTypes.STRING,
-        subtitle: DataTypes.STRING,
-        publishedYear: DataTypes.STRING,
-        publishedDate: DataTypes.STRING,
-        publisher: DataTypes.STRING,
+        title: adapter.textType(),
+        titleIgnorePrefix: adapter.textType(),
+        subtitle: DataTypes.TEXT,
+        publishedYear: adapter.textType(),
+        publishedDate: adapter.textType(),
+        publisher: adapter.textType(),
         description: DataTypes.TEXT,
-        isbn: DataTypes.STRING,
-        asin: DataTypes.STRING,
-        language: DataTypes.STRING,
+        isbn: adapter.textType(),
+        asin: adapter.textType(),
+        language: adapter.textType(),
         explicit: DataTypes.BOOLEAN,
         abridged: DataTypes.BOOLEAN,
-        coverPath: DataTypes.STRING,
+        coverPath: adapter.textType(),
         duration: DataTypes.FLOAT,
 
         narrators: DataTypes.JSON,

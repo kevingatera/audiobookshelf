@@ -516,7 +516,8 @@ class User extends Model {
         pash: DataTypes.STRING,
         type: DataTypes.STRING,
         // Column remains so existing databases do not need a migration. New users leave it null.
-        token: DataTypes.STRING,
+        // TEXT: tokens kept from older servers can exceed varchar(255) on postgres.
+        token: DataTypes.TEXT,
         isActive: {
           type: DataTypes.BOOLEAN,
           defaultValue: false

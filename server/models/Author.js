@@ -131,6 +131,7 @@ class Author extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -138,11 +139,11 @@ class Author extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
-        lastFirst: DataTypes.STRING,
-        asin: DataTypes.STRING,
+        name: adapter.textType(),
+        lastFirst: adapter.textType(),
+        asin: adapter.textType(),
         description: DataTypes.TEXT,
-        imagePath: DataTypes.STRING
+        imagePath: adapter.textType()
       },
       {
         sequelize,
