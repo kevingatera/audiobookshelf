@@ -25,6 +25,15 @@ function queryTests(getDatabase) {
     expect(libraryItems[0].collapsedSeries.numBooks).to.equal(3)
   })
 
+  it('finds books and podcasts by their identifiers in any case', async () => {
+    await Database.bookModel.update({ asin: 'B08ABC1234', isbn: '080442957X' }, { where: { id: seed.bookIds[0] } })
+    await Database.podcastModel.update({ itunesId: 'ID77', itunesArtistId: 'AR88' }, { where: { id: seed.podId } })
+    const library = { id: seed.libraryId, mediaType: 'book', settings: {} }
+    for (const query of ['b08abc1234', '080442957x']) expect((await bookFilters.search(user, library, query, 5, 0)).book).to.have.length(1)
+    const podcastFilters = require('../../../server/utils/queries/libraryItemsPodcastFilters')
+    for (const query of ['id77', 'ar88']) expect((await podcastFilters.search(user, library, query, 5, 0)).podcast).to.have.length(1)
+  })
+
   it('counts the books of an author found by search', async () => {
     const authorFilters = require('../../../server/utils/queries/authorFilters')
     const [author] = await authorFilters.search(seed.libraryId, { matchExpression: () => "name = 'Jane Doe'" }, 5, 0)
