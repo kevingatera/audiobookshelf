@@ -1,5 +1,5 @@
 const { randomUUID } = require('crypto')
-const { Sequelize } = require('sequelize')
+const { Sequelize, DataTypes } = require('sequelize')
 
 // Tags this process's Postgres connections so its sessions can be told apart in pg_stat_activity.
 const POSTGRES_APPLICATION_NAME = `audiobookshelf-${randomUUID()}`
@@ -34,6 +34,14 @@ class SqliteAdapter {
   /** True when the database is a single file that can be copied for backups. */
   get fileBased() {
     return true
+  }
+
+  /**
+   * Model type for free text and URLs. SQLite ignores VARCHAR lengths, so its declared type stays as released.
+   * @param {number} [length]
+   */
+  textType(length) {
+    return DataTypes.STRING(length)
   }
 
   /**
@@ -241,6 +249,11 @@ class PostgresAdapter {
 
   get fileBased() {
     return false
+  }
+
+  /** Postgres enforces VARCHAR lengths, and titles, paths and feed URLs exceed 255. */
+  textType() {
+    return DataTypes.TEXT
   }
 
   column(alias, column) {
