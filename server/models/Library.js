@@ -1,5 +1,6 @@
 const { DataTypes, Model } = require('sequelize')
 const Logger = require('../Logger')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 /**
  * @typedef LibrarySettingsObject
@@ -152,6 +153,7 @@ class Library extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -159,7 +161,7 @@ class Library extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
+        name: adapter.textType(),
         displayOrder: DataTypes.INTEGER,
         icon: DataTypes.STRING,
         mediaType: DataTypes.STRING,
