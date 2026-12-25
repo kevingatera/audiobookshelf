@@ -199,8 +199,8 @@ class Database {
     }
 
     if (!this.adapter.fileBased && !force) {
-      // A postgres database with no tables is new. Its schema is created from the models.
-      this.isNew = !(await this.adapter.hasTables())
+      // A postgres database without users is new. Sync creates whichever model tables are missing.
+      this.isNew = !(await this.adapter.hasUsers())
     }
 
     try {

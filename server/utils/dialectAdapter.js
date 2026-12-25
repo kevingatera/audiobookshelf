@@ -193,12 +193,6 @@ class SqliteAdapter {
     return this.sequelize.getQueryInterface().tableExists(name)
   }
 
-  /** True when the database already has at least one table. */
-  async hasTables() {
-    const tables = await this.sequelize.getQueryInterface().showAllTables()
-    return Array.isArray(tables) && tables.length > 0
-  }
-
   /**
    * Lower-cased SQL type of a column, or null when the column does not exist.
    * @param {string} table
@@ -344,9 +338,13 @@ class PostgresAdapter {
     this.sequelize.connectionManager.oidParserMap.set(1700, toNumber)
   }
 
-  /** True when the public schema has at least one table. */
-  async hasTables() {
-    const [row] = await this.sequelize.query(`SELECT 1 AS found FROM information_schema.tables WHERE table_schema = current_schema() LIMIT 1`, { type: Sequelize.QueryTypes.SELECT })
+  /**
+   * True once the app has created a user. Other tables can be unrelated to the app or left by an
+   * interrupted first start, and sync must still run for those databases.
+   */
+  async hasUsers() {
+    if (!(await this.tableExists('users'))) return false
+    const [row] = await this.sequelize.query('SELECT 1 AS found FROM users LIMIT 1', { type: Sequelize.QueryTypes.SELECT })
     return !!row
   }
 

@@ -231,7 +231,8 @@ class MigrationManager {
       }
     }
 
-    if (this.isDatabaseNew && migrationsMetaTableExists) {
+    // A postgres database counts as new until it has users, and nothing that exists there is dropped.
+    if (this.isDatabaseNew && migrationsMetaTableExists && dialectFor(this.sequelize).fileBased) {
       Logger.warn(`[MigrationManager] migrationsMeta table already exists. Dropping it...`)
       // This can happen if database was initialized with force: true
       await queryInterface.dropTable(MigrationManager.MIGRATIONS_META_TABLE)
