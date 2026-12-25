@@ -4,6 +4,7 @@ const uuidv4 = require('uuid').v4
 const Logger = require('../Logger')
 const date = require('../libs/dateAndTime')
 const { secondsToTimestamp } = require('../utils')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class FeedEpisode extends Model {
   constructor(values, options) {
@@ -248,6 +249,7 @@ class FeedEpisode extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -255,19 +257,19 @@ class FeedEpisode extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        title: DataTypes.STRING,
-        author: DataTypes.STRING,
+        title: adapter.textType(),
+        author: adapter.textType(),
         description: DataTypes.TEXT,
-        siteURL: DataTypes.STRING,
-        enclosureURL: DataTypes.STRING,
-        enclosureType: DataTypes.STRING,
+        siteURL: adapter.textType(),
+        enclosureURL: adapter.textType(),
+        enclosureType: adapter.textType(),
         enclosureSize: DataTypes.BIGINT,
-        pubDate: DataTypes.STRING,
-        season: DataTypes.STRING,
-        episode: DataTypes.STRING,
-        episodeType: DataTypes.STRING,
+        pubDate: adapter.textType(),
+        season: adapter.textType(),
+        episode: adapter.textType(),
+        episodeType: adapter.textType(),
         duration: DataTypes.FLOAT,
-        filePath: DataTypes.STRING,
+        filePath: adapter.textType(),
         explicit: DataTypes.BOOLEAN
       },
       {

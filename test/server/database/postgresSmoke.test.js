@@ -79,7 +79,7 @@ describe('Postgres query smoke', function () {
   })
 
   it('shows no series to a user with an empty tag allow-list', async function () {
-    const { libraryId } = await seed()
+    const { libraryId } = await seedLibrary(Database)
     const user = { id: randomUUID(), type: 'user', permissions: { accessAllTags: false, itemTagsSelected: [] }, canAccessExplicitContent: true, extraData: {} }
     const library = { id: libraryId, mediaType: 'book', settings: { hideSingleBookSeries: false, onlyShowLaterBooksInContinueSeries: false, collapseSeries: false } }
     const filtered = await require('../../../server/utils/queries/seriesFilters').getFilteredSeries(library, user, 'all', 'name', false, [], 10, 0)
@@ -89,7 +89,7 @@ describe('Postgres query smoke', function () {
   })
 
   it('keeps the lastUpdate a client sends with its media progress', async function () {
-    const { libraryId } = await seed()
+    const { libraryId } = await seedLibrary(Database)
     const user = await Database.userModel.create({ id: randomUUID(), username: `mp-${randomUUID()}`, pash: null, type: 'user', isActive: true, extraData: {}, permissions: { accessAllTags: true } })
     const item = await Database.libraryItemModel.findOne({ where: { libraryId, mediaType: 'book' } })
     const progress = await Database.mediaProgressModel.create({ userId: user.id, mediaItemId: item.mediaId, mediaItemType: 'book', duration: 60, currentTime: 1, extraData: {} })

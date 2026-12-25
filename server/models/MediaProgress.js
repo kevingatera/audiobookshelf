@@ -1,6 +1,7 @@
 const { DataTypes, Model } = require('sequelize')
 const Logger = require('../Logger')
 const { isNullOrNaN } = require('../utils')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class MediaProgress extends Model {
   constructor(values, options) {
@@ -55,6 +56,7 @@ class MediaProgress extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -68,7 +70,7 @@ class MediaProgress extends Model {
         currentTime: DataTypes.FLOAT,
         isFinished: DataTypes.BOOLEAN,
         hideFromContinueListening: DataTypes.BOOLEAN,
-        ebookLocation: DataTypes.STRING,
+        ebookLocation: adapter.textType(),
         ebookProgress: DataTypes.FLOAT,
         finishedAt: DataTypes.DATE,
         extraData: DataTypes.JSON,

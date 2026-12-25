@@ -1,4 +1,5 @@
 const { DataTypes, Model, Sequelize } = require('sequelize')
+const { dialectFor } = require('../utils/dialectAdapter')
 
 class Collection extends Model {
   constructor(values, options) {
@@ -162,6 +163,7 @@ class Collection extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -169,7 +171,7 @@ class Collection extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
+        name: adapter.textType(),
         description: DataTypes.TEXT
       },
       {

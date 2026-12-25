@@ -39,10 +39,10 @@ async function installTrigger(sequelize, logger, { name, table, event, functionN
   const current = await storedTriggerDefinition(sequelize, table, stored)
   if (current && normalizeDefinition(current) === normalizeDefinition(expected)) return
   if (current) {
-    logger.info(`[fork-pg-0005-denormalized-library-items] Replacing outdated trigger ${stored} on ${table}`)
+    logger.info(`[fork-pg-0006-denormalized-library-items] Replacing outdated trigger ${stored} on ${table}`)
     await sequelize.query(`DROP TRIGGER ${stored} ON ${table}`)
   } else {
-    logger.info(`[fork-pg-0005-denormalized-library-items] Adding trigger ${stored} on ${table}`)
+    logger.info(`[fork-pg-0006-denormalized-library-items] Adding trigger ${stored} on ${table}`)
   }
   await sequelize.query(expected)
 }
@@ -65,7 +65,7 @@ function bookAuthorTriggerBody(event) {
 }
 
 module.exports = {
-  id: 'fork-pg-0005-denormalized-library-items',
+  id: 'fork-pg-0006-denormalized-library-items',
   phase: 'after',
   description: 'libraryItems title and author-name triggers and backfill',
   async run({ sequelize, adapter, logger }) {

@@ -98,6 +98,7 @@ class Series extends Model {
    * @param {import('../Database').sequelize} sequelize
    */
   static init(sequelize) {
+    const adapter = dialectFor(sequelize)
     super.init(
       {
         id: {
@@ -105,8 +106,8 @@ class Series extends Model {
           defaultValue: DataTypes.UUIDV4,
           primaryKey: true
         },
-        name: DataTypes.STRING,
-        nameIgnorePrefix: DataTypes.STRING,
+        name: adapter.textType(),
+        nameIgnorePrefix: adapter.textType(),
         description: DataTypes.TEXT
       },
       {
