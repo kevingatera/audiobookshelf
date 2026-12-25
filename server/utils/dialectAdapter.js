@@ -324,8 +324,9 @@ class PostgresAdapter {
   }
 
   safeTextToInteger(expression) {
+    // Reads the leading number like SQLite's CAST, so 2019-01-01 is 2019 and other text is 0.
     // numeric, because a timestamp such as 20191105120000 overflows integer
-    return `CASE WHEN BTRIM(${expression}) ~ '^[+-]?\\d+$' THEN BTRIM(${expression})::numeric ELSE NULL END`
+    return `COALESCE(SUBSTRING(${expression} FROM '^\\s*([+-]?\\d+)')::numeric, CASE WHEN ${expression} IS NOT NULL THEN 0 END)`
   }
 
   groupConcat(expression, orderBy, separator = ', ') {
